@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react"
 
-import { executeFlow } from "@/services/flowRunner"
-import { playSound } from "@/services/playSounds"
+import { playSound } from "@/services/audio/playSounds"
+import { executeFlow } from "@/services/flows/flowRunner"
 import { useFlowStore } from "@/store/flowStore"
 import { useFoPresenceStore } from "@/store/foPresenceStore"
 import { usePreflightTimerStore, type TimelineEvent } from "@/store/preflightTimerStore"

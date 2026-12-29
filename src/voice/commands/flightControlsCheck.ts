@@ -1,7 +1,8 @@
-import { setLvar, simvarSet } from "@/API/simvarApi"
+import { setLvar, simvarSet } from "@/api/simvarApi"
 import { delay } from "@/lib/utils"
-import { executeFlow } from "@/services/flowRunner"
-import { playSound, waitForSoundFinished } from "@/services/playSounds"
+import { playSound, waitForSoundFinished } from "@/services/audio/playSounds"
+import { executeFlow } from "@/services/flows/flowRunner"
+import { useFlightControlsCheckStore } from "@/store/flightControlsCheckStore"
 import { usePerformanceStore } from "@/store/performanceStore"
 import { useTelemetryStore } from "@/store/telemetryStore"
 import type { Telemetry } from "@/store/telemetryStore"
@@ -14,6 +15,7 @@ const RUDDER_FULL_THRESHOLD = 0.55
 const RUDDER_NEUTRAL_THRESHOLD = 0.1
 
 interface CAStep {
+  label: string
   condition: (t: Telemetry) => boolean
   sound?: string
 }
@@ -37,9 +39,21 @@ const FO_STEPS: FOStep[] = [
 ]
 
 const RUDDER_STEPS: CAStep[] = [
-  { condition: (t) => t.rudderPosition < -RUDDER_FULL_THRESHOLD, sound: "full_left.ogg" },
-  { condition: (t) => t.rudderPosition > RUDDER_FULL_THRESHOLD, sound: "full_right.ogg" },
-  { condition: (t) => Math.abs(t.rudderPosition) < RUDDER_NEUTRAL_THRESHOLD, sound: "neutral.ogg" }
+  {
+    label: "Move the rudder full left",
+    condition: (t) => t.rudderPosition < -RUDDER_FULL_THRESHOLD,
+    sound: "full_left.ogg"
+  },
+  {
+    label: "Move the rudder full right",
+    condition: (t) => t.rudderPosition > RUDDER_FULL_THRESHOLD,
+    sound: "full_right.ogg"
+  },
+  {
+    label: "Rudder back to neutral",
+    condition: (t) => Math.abs(t.rudderPosition) < RUDDER_NEUTRAL_THRESHOLD,
+    sound: "neutral.ogg"
+  }
 ]
 
 function waitFor(condition: (t: Telemetry) => boolean): Promise<void> {
@@ -82,6 +96,7 @@ export async function flightControlsCheck() {
 
   if (isCheckRunning) return
   isCheckRunning = true
+  const { setStep } = useFlightControlsCheckStore.getState()
 
   try {
     await waitForSoundFinished()
@@ -113,7 +128,8 @@ export async function flightControlsCheck() {
     }
 
     // Captain performs rudder check — script blocks until physical input matches threshold
-    for (const step of RUDDER_STEPS) {
+    for (const [index, step] of RUDDER_STEPS.entries()) {
+      setStep({ label: step.label, index, total: RUDDER_STEPS.length })
       await waitFor(step.condition)
       if (step.sound) {
         // 4. Play sound only once the mechanical step is verified complete
@@ -132,6 +148,7 @@ export async function flightControlsCheck() {
   } catch (error) {
     console.error("[FlightControlsCheck] Execution failure:", error)
   } finally {
+    setStep(null)
     await centerControls()
     isCheckRunning = false
   }

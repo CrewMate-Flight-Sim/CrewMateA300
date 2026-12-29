@@ -1,27 +1,26 @@
-import { simvarGet, simvarSet } from "@/API/simvarApi"
+import { readSimvar, simvarSet } from "@/api/simvarApi"
 import { delay } from "@/lib/utils"
-import { getFlowById, resolveFlow } from "@/services/flowLoader"
-import { playSound, waitForSoundFinished } from "@/services/playSounds"
+import { playSound, playSoundAndWait } from "@/services/audio/playSounds"
+import { moveFlapsLever } from "@/services/flapsLever"
+import { getFlowById, resolveFlow } from "@/services/flows/flowLoader"
+import { postLandingCooldown } from "@/services/postLandingCooldown"
 import { useCabinReadyTimerStore } from "@/store/cabinReadyTimerStore"
 import { useFlowStore } from "@/store/flowStore"
 import { usePerformanceStore } from "@/store/performanceStore"
 import { useSettingsStore } from "@/store/settingsStore"
 import { useTelemetryStore } from "@/store/telemetryStore"
-import type { Telemetry } from "@/store/telemetryStore"
 import { useVoiceHintProgressStore } from "@/store/voiceHintProgressStore"
 import type { Flow, FlowStep, FlowConditionValue } from "@/types/flow"
-
-import { moveFlapsLever } from "./flapsLever"
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
 const STEP_DELAY = { MIN: 500, MAX: 1500 }
-const SIMVAR = { READ_RETRIES: 5, READ_RETRY_DELAY: 150 }
 const STEP_VERIFY = { RETRIES: 5, DELAY: 300, SOUND_AFTER_DELAY: 1000 }
 
 const BLOCKED_FLOWS = new Set(["before_takeoff"])
+const GROUND_ONLY_FLOWS = new Set(["shutdown", "secure"])
 const FUZZY_EPS = 0.5
 
 // ---------------------------------------------------------------------------
@@ -35,20 +34,6 @@ const toNumber = (v: number | string) => (typeof v === "string" ? parseFloat(v) 
 // ---------------------------------------------------------------------------
 // SimVar I/O
 // ---------------------------------------------------------------------------
-
-async function readSimvar(expression: string): Promise<number | null> {
-  for (let attempt = 0; attempt < SIMVAR.READ_RETRIES; attempt++) {
-    try {
-      const value = await simvarGet(expression)
-      if (value !== null) return value
-    } catch (err) {
-      console.warn(`[FlowRunner] Failed to read "${expression}":`, err)
-      return null
-    }
-    await delay(SIMVAR.READ_RETRY_DELAY)
-  }
-  return null
-}
 
 async function writeSimvar(expression: string): Promise<void> {
   try {
@@ -114,125 +99,24 @@ async function shouldExecuteStep(step: FlowStep): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------
-// Post-landing timer
-// ---------------------------------------------------------------------------
-// Reactive, chrono-driven: reacts to L:INI_CHRONO_TIME_FO changes via the telemetry
-// store subscription instead of polling on a setTimeout. Re-arms itself
-// automatically once the chrono resets to 0 for the next landing.
-
-class PostLandingTimer {
-  private active = false
-  private expired = false
-  private readonly THRESHOLD = 180
-  public onReset?: () => void
-
-  get isActive(): boolean {
-    return this.active
-  }
-
-  constructor() {
-    useTelemetryStore.subscribe((state) => {
-      this.onTelemetry(state.telemetry)
-    })
-  }
-
-  private onTelemetry(telemetry: Telemetry | null): void {
-    if (!telemetry) return
-    const chronoValue = telemetry.foChrono
-    if (typeof chronoValue !== "number") return
-
-    // Chrono reset to 0 — re-arm for the next landing
-    if (chronoValue <= 0) {
-      this.active = false
-      this.expired = false
-      this.onReset?.()
-      return
-    }
-
-    if (this.expired) return
-
-    if (chronoValue < this.THRESHOLD) {
-      this.active = true
-      return
-    }
-
-    this.active = false
-    this.expired = true
-    void this.fireExpiry()
-  }
-
-  private async fireExpiry(): Promise<void> {
-    try {
-      await simvarSet("1 (>L:INI_CHRONO_START_BUTTON_FO)")
-    } catch (err) {
-      console.error("[FlowRunner] Failed to fire chrono button:", err)
-    }
-    try {
-      await simvarSet("1 (>L:INI_CHRONO_START_BUTTON_FO)")
-    } catch (err) {
-      console.error("[FlowRunner] Failed to fire chrono button:", err)
-    }
-    try {
-      await playSound("three_minutes.ogg")
-    } catch (err) {
-      console.error("[FlowRunner] Failed to play post-landing expiry announcement:", err)
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Flow runner
 // ---------------------------------------------------------------------------
 
 class FlowRunner {
   private abortController: AbortController | null = null
-  private lastCompletedFlow: string | null = null
-  private parkingSoundPlayedThisCycle = false
-  readonly postLandingTimer = new PostLandingTimer()
 
-  constructor() {
-    // Reset flags on timer reset
-    this.postLandingTimer.onReset = () => {
-      this.lastCompletedFlow = null
-      this.parkingSoundPlayedThisCycle = false
+  private checkPreconditions(flowId: string): string | null {
+    const { telemetry } = useTelemetryStore.getState()
+
+    if (telemetry && telemetry.onGround < 0.5 && GROUND_ONLY_FLOWS.has(flowId)) {
+      return "This flow can only run on the ground."
     }
 
-    // SCENARIO 1: Real-time telemetry check (independent of running flows)
-    useTelemetryStore.subscribe((state) => {
-      void this.checkParkingBrakeAndTaxiLight(state.telemetry)
-    })
-  }
-
-  // ── Scenario 1: Real-time telemetry monitoring ────────────────────────────
-
-  private async checkParkingBrakeAndTaxiLight(telemetry: Telemetry | null): Promise<void> {
-    if (!telemetry) return
-
-    // Respect the same setting that gates Scenario 2 — if the post-landing
-    // shutdown guard is off, don't proactively nag either.
-    const { postLandingShutdownEnabled } = useSettingsStore.getState()
-    if (!postLandingShutdownEnabled) return
-
-    // Check conditions: after_landing was last, timer active, brake ON, taxi light OFF (2)
-    if (
-      this.lastCompletedFlow === "after_landing" &&
-      this.postLandingTimer.isActive &&
-      !this.parkingSoundPlayedThisCycle &&
-      telemetry.parkingBrake > 0.5 &&
-      telemetry.taxiLight === 2
-    ) {
-      this.parkingSoundPlayedThisCycle = true // Play once per cycle
-      await playSound("three_minutes_not_passed.ogg")
+    if (BLOCKED_FLOWS.has(flowId) && useCabinReadyTimerStore.getState().isRunning) {
+      void playSound("cabin_not_secure.ogg")
+      return "The cabin is not ready for takeoff yet."
     }
-  }
 
-  // ── Scenario 2: Precondition guard on flow execution ─────────────────────
-
-  private async checkPreconditions(flowId: string): Promise<string | null> {
-    if (useCabinReadyTimerStore.getState().isRunning && BLOCKED_FLOWS.has(flowId)) {
-      playSound("cabin_not_secure.ogg")
-      return "Cannot start before takeoff flow - cabin ready timer is running"
-    }
     return null
   }
 
@@ -257,22 +141,26 @@ class FlowRunner {
       return
     }
 
-    // Scenario 2 check: blocks flow & plays sound if cabin timer is running
-    const preconditionError = await this.checkPreconditions(flowId)
+    const preconditionError = this.checkPreconditions(flowId)
     if (preconditionError) {
+      // No current flow tells the status panel that this one never started
+      store.reset()
+      store.setError(preconditionError)
       return
     }
 
-    const flow: Flow = await resolveFlow(rawFlow)
+    const flow = resolveFlow(rawFlow)
     store.setFlow(flow)
     store.setExecutionState("running")
 
-    this.abortController = new AbortController()
-    const { signal } = this.abortController
+    const controller = new AbortController()
+    this.abortController = controller
+    const { signal } = controller
 
     try {
       await this.playFlowStartSound(flow, signal)
       await this.runSteps(flow, signal)
+      signal.throwIfAborted()
 
       useFlowStore.getState().setExecutionState("completed")
       this.onFlowCompleted(flow)
@@ -280,13 +168,15 @@ class FlowRunner {
       await this.playFlowEndSound(flow)
     } catch (err) {
       if (signal.aborted) {
-        useFlowStore.getState().setExecutionState("aborted")
+        // If another flow replaced this one, the status already belongs to the new flow
+        if (!this.abortController) useFlowStore.getState().setExecutionState("aborted")
       } else {
         useFlowStore.getState().setError(err instanceof Error ? err.message : String(err))
         useFlowStore.getState().setExecutionState("error")
       }
     } finally {
-      this.abortController = null
+      // A replaced flow can end after the new one starts, and must not clear the new one's controller
+      if (this.abortController === controller) this.abortController = null
     }
   }
 
@@ -297,7 +187,7 @@ class FlowRunner {
     const lastIdx = flow.steps.length - 1
 
     for (let i = 0; i <= lastIdx; i++) {
-      this.checkAbort(signal)
+      signal.throwIfAborted()
       const step = flow.steps[i]
       setStepIndex(i)
       setStepStatus(i, "executing")
@@ -324,7 +214,7 @@ class FlowRunner {
 
     const expectedValue = toNumber(step.expect)
     const currentValue = await readSimvar(step.read)
-    this.checkAbort(signal)
+    signal.throwIfAborted()
 
     console.log(`[FlowRunner] Step "${step.label}": read=${currentValue}, expect=${step.expect}`)
 
@@ -336,7 +226,7 @@ class FlowRunner {
     if (step.flaps_lever) await moveFlapsLever(expectedValue)
 
     await writeSimvar(step.on)
-    this.checkAbort(signal)
+    signal.throwIfAborted()
 
     await this.handlePostWrite(step, signal)
     await this.verifyAndFinish(step, index, signal)
@@ -351,7 +241,7 @@ class FlowRunner {
       await this.abortableSleep(step.hold_ms, signal)
       const releaseExpr = step.on.replace(/^-?\d+\s+/, "0 ")
       await writeSimvar(releaseExpr)
-      this.checkAbort(signal)
+      signal.throwIfAborted()
     }
 
     if (step.wait_ms) await this.abortableSleep(step.wait_ms, signal)
@@ -372,9 +262,10 @@ class FlowRunner {
 
     let verified = false
     for (let attempt = 0; attempt < STEP_VERIFY.RETRIES; attempt++) {
-      this.checkAbort(signal)
+      signal.throwIfAborted()
       if (!step.skip_delay) await delay(STEP_VERIFY.DELAY)
       const newValue = await readSimvar(step.read)
+      signal.throwIfAborted()
       if (simvarMatchesExpected(newValue, step.expect, step.strict_verify)) {
         verified = true
         break
@@ -394,10 +285,8 @@ class FlowRunner {
   // ── Sound helpers ─────────────────────────────────────────────────────────
 
   private async playSyncSound(soundFile: string, signal?: AbortSignal): Promise<void> {
-    await waitForSoundFinished()
-    await playSound(soundFile)
-    await waitForSoundFinished()
-    if (signal) this.checkAbort(signal)
+    await playSoundAndWait(soundFile)
+    signal?.throwIfAborted()
   }
 
   private async playFlowStartSound(flow: Flow, signal: AbortSignal): Promise<void> {
@@ -417,20 +306,16 @@ class FlowRunner {
   // ── Flow completion side-effects ──────────────────────────────────────────
 
   private onFlowCompleted(flow: Flow): void {
-    this.lastCompletedFlow = flow.id // Track last executed flow ID for Scenario 1
+    postLandingCooldown.flowCompleted(flow.id)
     const voiceHints = useVoiceHintProgressStore.getState()
     voiceHints.recordFlowCompleted(flow.id)
   }
 
   // ── Abort / sleep helpers ─────────────────────────────────────────────────
 
-  private checkAbort(signal: AbortSignal): void {
-    if (signal.aborted) throw new Error("Flow aborted")
-  }
-
   private async abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
     for (let elapsed = 0; elapsed < ms; elapsed += 100) {
-      this.checkAbort(signal)
+      signal.throwIfAborted()
       await delay(Math.min(100, ms - elapsed))
     }
   }
@@ -444,4 +329,18 @@ const runner = new FlowRunner()
 
 export const executeFlow = (flowId: string): Promise<void> => runner.execute(flowId)
 export const abortFlow = (): void => runner.abort()
-export const isPostLandingTimerActive = (): boolean => runner.postLandingTimer.isActive
+
+// Clears failed steps that have taken effect since, like a switch the PF set by hand
+export async function recheckFailedSteps(): Promise<void> {
+  const { currentFlow, stepStatuses } = useFlowStore.getState()
+  if (!currentFlow) return
+
+  for (const [i, step] of currentFlow.steps.entries()) {
+    if (stepStatuses[i] !== "failed") continue
+    if (!simvarMatchesExpected(await readSimvar(step.read), step.expect, step.strict_verify)) continue
+    const now = useFlowStore.getState()
+    // A flow started during the read has its own steps
+    if (now.currentFlow !== currentFlow || now.executionState === "running") return
+    now.setStepStatus(i, "done")
+  }
+}

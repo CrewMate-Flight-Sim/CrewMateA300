@@ -1,0 +1,46 @@
+import { ALL_FLOWS } from "@/services/flows/flowLoader"
+import type { Telemetry } from "@/store/telemetryStore"
+import type { Flow } from "@/types/flow"
+
+type FlowPhase = "preflight" | "departure" | "flight" | "arrival"
+
+const PHASES: { id: FlowPhase; label: string; flowIds: string[] }[] = [
+  {
+    id: "preflight",
+    label: "Preflight",
+    flowIds: ["arrive_at_aircraft", "prelim_cockpit_prep", "cockpit_prep", "before_start"]
+  },
+  {
+    id: "departure",
+    label: "Start, taxi and takeoff",
+    flowIds: [
+      "after_start",
+      "clear_left",
+      "after_flight_controls_check",
+      "after_flight_controls_check_vectors",
+      "before_takeoff",
+      "takeoff"
+    ]
+  },
+  {
+    id: "flight",
+    label: "In flight",
+    flowIds: ["thr_red", "both_packs", "climb_ten_thousand_flow", "desc_prep", "desc_ten_thousand_flow", "landing"]
+  },
+  { id: "arrival", label: "After landing", flowIds: ["after_landing", "shutdown", "secure"] }
+]
+
+const ARRIVAL_AFTER = new Set(["desc_ten_thousand_flow", "landing", "after_landing", "shutdown"])
+
+export function getFlowPhase(telemetry: Telemetry | null, lastCompletedFlowId: string | null): FlowPhase {
+  if (!telemetry) return "preflight"
+  if (telemetry.onGround < 0.5) return "flight"
+  if (lastCompletedFlowId && ARRIVAL_AFTER.has(lastCompletedFlowId)) return "arrival"
+  return telemetry.mixture1 >= 0.5 || telemetry.mixture2 >= 0.5 ? "departure" : "preflight"
+}
+
+// The current phase comes first
+export function getFlowGroups(phase: FlowPhase): { label: string; flows: Flow[] }[] {
+  const ordered = [...PHASES.filter((p) => p.id === phase), ...PHASES.filter((p) => p.id !== phase)]
+  return ordered.map((p) => ({ label: p.label, flows: ALL_FLOWS.filter((f) => p.flowIds.includes(f.id)) }))
+}

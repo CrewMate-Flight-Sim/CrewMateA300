@@ -1,9 +1,8 @@
 import { invoke } from "@tauri-apps/api/core"
 
 import { delay } from "@/lib/utils"
+import { getA300Variant } from "@/services/a300Variant"
 import { useSettingsStore } from "@/store/settingsStore"
-
-import { getA300Variant } from "./a300Variant"
 
 interface PlaySoundOptions {
   pack?: string
@@ -49,6 +48,13 @@ const SOUND_POLL_INTERVAL_MS = 100
 /** Resolves once the backend reports no sound is playing. */
 export const waitForSoundFinished = async (): Promise<void> => {
   while (await isSoundPlaying()) await delay(SOUND_POLL_INTERVAL_MS)
+}
+
+// Waits for anything already playing, so the line is never cut off or talked over
+export const playSoundAndWait = async (filename: string): Promise<void> => {
+  await waitForSoundFinished()
+  await playSound(filename)
+  await waitForSoundFinished()
 }
 
 /// Play a list of sound files back-to-back (silence-trimmed, gapless).

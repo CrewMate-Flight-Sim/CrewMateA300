@@ -1,6 +1,6 @@
 import { create } from "zustand"
 
-import { playSound } from "@/services/playSounds"
+import { playSound } from "@/services/audio/playSounds"
 
 interface CabinReadyTimerStore {
   isActive: boolean

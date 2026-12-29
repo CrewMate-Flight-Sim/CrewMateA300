@@ -4,9 +4,7 @@
 
 ---
 
-<div style="text-align: center;">
-  <img src="../crewmate.png" alt="Crewmate avatar" width="800">
-</div>
+![CrewmateA300](../crewmate.png)
 
 ## Table of Contents
 
@@ -27,43 +25,55 @@
 
 ### Voice Modes
 
-CrewmateA300 supports two voice recognition modes, chosen with **Voice Mode** in Settings:
+CrewmateA300 supports two voice recognition modes, chosen with **Voice mode** in Settings:
 
 | Mode                 | How it works                                                                                                    |
 | -------------------- | --------------------------------------------------------------------------------------------------------------- |
 | **Always listening** | The microphone is always listening. Speak naturally.                                                            |
 | **Push-to-talk**     | The FO only listens while you hold the **PTT button**. Keep holding until you finish the command, then release. |
 
-The mic button on the toolbar is the master switch in both modes. When it is off the FO hears nothing, even with PTT held. The icon shows what the FO can hear:
+The mic button on the toolbar is the master switch in both modes. When it is off the FO hears nothing, even with PTT held. It shows in a word what the FO can hear:
 
-| Toolbar mic | Meaning                                            |
-| ----------- | -------------------------------------------------- |
-| Crossed out | Off. The FO hears nothing.                         |
-| Red         | Always listening. The FO hears everything.         |
-| Faded red   | Push-to-talk, ready. Hold the PTT button to speak. |
-| Green       | Push-to-talk, PTT held. The FO is listening.       |
+| Toolbar mic                    | Meaning                                                     |
+| ------------------------------ | ----------------------------------------------------------- |
+| **Listening** (green)          | Always listening. The FO hears everything.                  |
+| **Hold to talk** (green frame) | Push-to-talk, ready. Hold the PTT button to speak.          |
+| **Talking** (green)            | Push-to-talk, PTT held. The FO is listening.                |
+| **Muted** (amber frame)        | Hold to mute held. The FO hears nothing.                    |
+| **Mic off** (grey)             | Off. The FO hears nothing.                                  |
+| **Waiting** (grey)             | The aircraft is not loaded yet. The FO hears nothing.       |
+| **No voice** (red)             | Voice recognition is unavailable. The main window says why. |
 
-### PTT and Mic On/Off Buttons
+### PTT, Mic on/off and Hold to mute Buttons
 
-Both buttons can be a keyboard key, mouse button 4 or 5, or a button or hat on a joystick, yoke, throttle or game controller. They work while MSFS has focus, including in fullscreen.
+Each button can be a keyboard key, mouse button 4 or 5, or a button or hat on a joystick, yoke, throttle or game controller. They work while MSFS has focus, including in fullscreen.
 
-- **PTT Button**: hold to talk in Push-to-talk mode.
-- **Mic On/Off**: works like clicking the toolbar mic, in either mode. It only works while the sim is connected.
+- **PTT button**: hold to talk in Push-to-talk mode.
+- **Mic on/off**: works like clicking the toolbar mic, in either mode. It only works while the sim is connected.
+- **Hold to mute**: the FO ignores you while it is held, in either mode, and listens again about half a second after you release it. Useful when you talk to ATC in another app: set it to the same button as your ATC talk key. It never switches the mic on.
 
 To set one, open **Settings → Microphone**, click **Set** and press the key or button. Press **Esc** or click **Cancel** to stop without changing it, and click **×** to clear it.
 
 CrewMate does not take the key or button away from MSFS, so pick one that is not bound to anything in the sim. Analog triggers and axes cannot be bound.
 
-### Voice Settings
+### Settings
 
-| Setting               | What it does                                                                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Input Device**      | Which microphone the speech engine listens to.                                                                                                     |
-| **Sound Volume**      | How loud the FO's audio is (0–200; above 100 amplifies).                                                                                           |
-| **Voice Sensitivity** | How confident the engine must be before accepting a command (50–100). Lower is more tolerant and may accept the wrong command; higher is stricter. |
-| **Voice Mode**        | **Always listening** or **Push-to-talk**. See [Voice Modes](#voice-modes).                                                                         |
-| **PTT Button**        | The key or button held to talk in Push-to-talk mode.                                                                                               |
-| **Mic On/Off**        | A key or button that switches the mic on and off, like the toolbar mic.                                                                            |
+| Setting                                      | What it does                                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Copilot**                                  | Which voice the FO speaks with (Jenny, Aria, Guy, Christopher).                                                                                    |
+| **Ground engineer**                          | The voice used by the ground engineer on the interphone.                                                                                           |
+| **Output device**                            | Where the FO's audio is played. Useful if you keep the sim on one device and voices on another.                                                    |
+| **Input device**                             | Which microphone the speech engine listens to.                                                                                                     |
+| **Sound volume**                             | How loud the FO's audio is (0–200; above 100 amplifies).                                                                                           |
+| **Required confidence**                      | How confident the engine must be before accepting a command (50–100). Lower is more tolerant and may accept the wrong command; higher is stricter. |
+| **Voice mode**                               | **Always listening** or **Push-to-talk**. See [Voice Modes](#voice-modes).                                                                         |
+| **PTT button**                               | The key or button held to talk in Push-to-talk mode.                                                                                               |
+| **Mic on/off**                               | A key or button that switches the mic on and off, like the toolbar mic.                                                                            |
+| **Hold to mute**                             | A key or button that mutes the mic while held, for example while talking to ATC.                                                                   |
+| **Hold checklist on incorrect item**         | On: the FO repeats the challenge until the item is answered correctly. Off: the item is skipped and the checklist moves on.                        |
+| **Auto ground lights control**               | On: the FO operates landing, taxi and strobe lights during the flows. Off: the lights are left to you.                                             |
+| **3 minutes cool down (for engine shutoff)** | On: the FO times three minutes on the FO chrono after landing and warns you if you park before they have passed. Off: no timing and no warning.    |
+| **Approach deviation calls**                 | On: the FO calls speed, sink rate, bank, pitch, localizer and glide deviations between 1,000 ft and 50 ft. Off: no deviation calls.                |
 
 ---
 
@@ -75,6 +85,8 @@ This tutorial assumes you are parked at the gate with engines off. You are the C
 
 ### Typical preflight timeline (example)
 
+Say "Let's prepare the aircraft" to start the countdown. **Stop** in the main window ends it.
+
 - 45 min: Crew arrives at aircraft and PM takes their seat.
 - 43 min: PM starts preliminary cockpit preparation.
 - 42 min: PM departs for external walkaround. PF starts cockpit preparation on their side.
@@ -83,7 +95,7 @@ This tutorial assumes you are parked at the gate with engines off. You are the C
 - 30 min: PM returns and starts cockpit preparation on their side.
   ![Cockpit Preparation flow pattern 3](Images/COCKPIT%20PREPARATION%20FLOW%20PATTERN3.png)
   ![Cockpit Preparation flow pattern 4](Images/COCKPIT%20PREPARATION%20FLOW%20PATTERN4.png)
-- 25 min: PF conducts the departure briefing (enter takeoff data in the Takeoff Performance window).
+- 25 min: PF conducts the departure briefing (enter takeoff data in the **Takeoff Plan** window).
 - 10 min: PF calls for the BEFORE START checklist to the line.
 - 1 min: CrewMate closes the cockpit door. PF and PM perform before start flow, after that PF calls for the BEFORE START checklist below the line.
 
@@ -131,7 +143,7 @@ This tutorial assumes you are parked at the gate with engines off. You are the C
 
 ### Descent Preparation
 
-- PF should insert landing data in the Landing Performance window.
+- PF should insert landing data in the **Landing Plan** window.
 
 ![Descent preparation items](Images/PF%20DESCENT%20PREP%20ITEMS.png)
 
@@ -298,10 +310,10 @@ The FO will confirm speed limits before moving flaps while airborne.
 **The FO isn't hearing me**
 
 - Check that your microphone is selected and working.
-- Adjust the **Voice Sensitivity** setting.
-- In Push-to-talk mode, check that a **PTT Button** is set and that the toolbar mic turns green while you hold it.
+- Lower **Required confidence** in Settings.
+- In Push-to-talk mode, check that a **PTT button** is set and that the toolbar mic changes from **Hold to talk** to **Talking** while you hold it.
 
-**My PTT or Mic On/Off key does nothing while MSFS has focus**
+**My PTT, Mic on/off or Hold to mute key does nothing while MSFS has focus**
 
 - MSFS is probably running as administrator. Run CrewMate as administrator too.
 
@@ -313,6 +325,10 @@ The FO will confirm speed limits before moving flaps while airborne.
 
 - Your response didn't match the expected phrase. Listen to the challenge and use one of the phrases listed in this manual (voice matching can be tuned in settings).
 - If a physical switch must be set first (e.g., parking brake), set it in the cockpit before responding.
+
+**A flow ends with "Not confirmed"**
+
+- The listed steps did not take effect. Set them in the cockpit, or click **Run again**. A step that takes effect later leaves the list by itself.
 
 **The Voice Trainer says training failed**
 

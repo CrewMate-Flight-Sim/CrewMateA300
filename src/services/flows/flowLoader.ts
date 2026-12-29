@@ -46,7 +46,7 @@ export function getFlowById(id: string): Flow | undefined {
   return ALL_FLOWS.find((f) => f.id === id)
 }
 
-async function getTemplateVars(): Promise<Record<string, string>> {
+function getTemplateVars(): Record<string, string> {
   const { takeoff, landing } = usePerformanceStore.getState()
   const vars: Record<string, string> = {}
 
@@ -96,12 +96,12 @@ async function getTemplateVars(): Promise<Record<string, string>> {
 
   const autoBrakeMap: Record<string, string> = {
     off: "0",
-    min: "1",
-    med: "2",
+    low: "1",
+    mid: "2",
     max: "3"
   }
 
-  const autoBrakeMapped = autoBrakeMap[landing.autoBrake ?? "med"] ?? "2"
+  const autoBrakeMapped = autoBrakeMap[landing.autoBrake ?? "mid"] ?? "2"
   const roundedElev = Math.round(landing.landingElevation / 50) * 50
 
   vars["autobrake_set"] = `${autoBrakeMapped} (>L:INI_AUTOBRAKE_LEVEL)`
@@ -123,8 +123,7 @@ function resolveString(str: string, vars: Record<string, string>): string {
   return str.replace(/\{(\w+)\}/g, (match, key: string) => vars[key] ?? match)
 }
 
-export async function resolveStep(step: FlowStep, vars?: Record<string, string>): Promise<FlowStep> {
-  const templateVars = vars ?? (await getTemplateVars())
+function resolveStep(step: FlowStep, templateVars: Record<string, string>): FlowStep {
   const resolvedOnlyIf = step.only_if
     ? {
         ...step.only_if,
@@ -147,10 +146,10 @@ export async function resolveStep(step: FlowStep, vars?: Record<string, string>)
   }
 }
 
-export async function resolveFlow(flow: Flow): Promise<Flow> {
-  const vars = await getTemplateVars()
+export function resolveFlow(flow: Flow): Flow {
+  const vars = getTemplateVars()
   return {
     ...flow,
-    steps: await Promise.all(flow.steps.map((s) => resolveStep(s, vars)))
+    steps: flow.steps.map((s) => resolveStep(s, vars))
   }
 }
