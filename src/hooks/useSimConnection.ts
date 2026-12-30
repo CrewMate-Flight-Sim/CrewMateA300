@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { useEffect, useRef } from "react"
 
-import { getAircraftTitle } from "@/API/simvarApi"
+import { getAircraftTitle } from "@/api/simvarApi"
 import { useTelemetryStore } from "@/store/telemetryStore"
 import type { Telemetry } from "@/store/telemetryStore"
 
@@ -68,7 +68,7 @@ const SIM_VARS: { key: string; expression: string }[] = [
   { key: "mixture1", expression: "(L:INI_MIXTURE_RATIO1_HANDLE)" },
   { key: "mixture2", expression: "(L:INI_MIXTURE_RATIO2_HANDLE)" },
   { key: "spoilersArmed", expression: "(L:INI_SPOILERS_ARMED)" },
-  { key: "fcuAlt", expression: "(L:INI_Altitude_Dial)" },
+  { key: "fcuAlt", expression: "(L:INI_Altitude_mem_Dial)" },
   { key: "linkedInstruments", expression: "(L:INI_LINKED_INSTRUMENTS)" },
   { key: "arrRunwayHdg", expression: "(L:INI_ARR_RUNWAY_HDG)" },
   { key: "foShowAirports", expression: "(L:INI_SHOW_AIRPORTS2)" },
@@ -126,7 +126,8 @@ export function useSimConnection() {
         retryRef.current = null
       }
       invoke("stop_telemetry_stream").catch(() => {})
-      useTelemetryStore.getState().setStatus("connecting")
+      // Cleared, or the next flight would be compared with the last values of this one
+      useTelemetryStore.setState({ telemetry: null, status: "connecting" })
     }
 
     // Retry logic: only active while a flight is loaded

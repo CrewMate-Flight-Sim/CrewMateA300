@@ -1,174 +1,127 @@
 import { useEffect, useRef } from "react"
 
 import { useTelemetryTick } from "@/hooks/useTelemetryTick"
-import { executeFlow } from "@/services/flowRunner"
+import { executeFlow } from "@/services/flows/flowRunner"
 import { useFlowStore } from "@/store/flowStore"
 import { useGoAroundStore } from "@/store/goAroundStore"
 import { useTelemetryStore } from "@/store/telemetryStore"
+import type { Telemetry } from "@/store/telemetryStore"
 
-/**
- * Tracks which auto-triggered flows have already fired this phase.
- * Reset selectively on ground↔airborne transitions.
- */
-interface TriggeredFlags {
-  afterStart: boolean
-  afterTakeoffP2: boolean
-  afterTakeoffP1: boolean
-  landing: boolean
-  afterLanding: boolean
-  climbTenK: boolean
-  descTenK: boolean
-  shutdown: boolean
+interface AutoFlow {
+  flowId: string
+  when: (t: Telemetry, prev: Telemetry) => boolean
+  // Each flow fires once, until this happens
+  rearmOn: "takeoff" | "touchdown"
+  rearmOnGoAround?: boolean
 }
 
-interface PrevValues {
-  ignitionKnob: number
-  flapsIndex: number
-  spoilersArmed: number
-  landingGear: number
-  alt: number
-  mixture1: number
-  mixture2: number
-  thrustReductionAlt: number
-}
+// At most one flow starts in a tick, the first that matches
+const AUTO_FLOWS: AutoFlow[] = [
+  {
+    // Ignition knob moved to the off position
+    flowId: "after_start",
+    when: (t, prev) => !!t.onGround && prev.ignitionKnob >= 0 && prev.ignitionKnob <= 2 && t.ignitionKnob === 3,
+    rearmOn: "takeoff"
+  },
+  {
+    flowId: "thr_red",
+    when: (t, prev) => !t.onGround && prev.alt <= t.thrustReductionAlt && t.alt >= t.thrustReductionAlt,
+    rearmOn: "touchdown"
+  },
+  {
+    flowId: "both_packs",
+    when: (t, prev) => !t.onGround && prev.flapsIndex > 0 && t.flapsIndex === 0,
+    rearmOn: "touchdown"
+  },
+  {
+    flowId: "after_landing",
+    when: (t, prev) => !!t.onGround && prev.spoilersArmed === 1 && t.spoilersArmed === 0,
+    rearmOn: "takeoff"
+  },
+  {
+    flowId: "climb_ten_thousand_flow",
+    when: (t, prev) => !t.onGround && t.vs > 100 && prev.alt < 10000 && t.alt >= 10000,
+    rearmOn: "touchdown"
+  },
+  {
+    flowId: "landing",
+    when: (t, prev) => !t.onGround && prev.landingGear === 0 && t.landingGear === 1,
+    rearmOn: "touchdown",
+    rearmOnGoAround: true
+  },
+  {
+    flowId: "desc_ten_thousand_flow",
+    when: (t, prev) => !t.onGround && t.vs < -100 && prev.alt > 10000 && t.alt <= 10000,
+    rearmOn: "touchdown"
+  },
+  {
+    flowId: "shutdown",
+    when: (t, prev) =>
+      !!t.onGround && (prev.mixture1 === 1 || prev.mixture2 === 1) && t.mixture1 === 0 && t.mixture2 === 0,
+    rearmOn: "takeoff"
+  }
+]
 
 export function useAutoFlows() {
-  const triggered = useRef<TriggeredFlags>({
-    afterStart: false,
-    afterTakeoffP2: false,
-    afterTakeoffP1: false,
-    landing: false,
-    afterLanding: false,
-    climbTenK: false,
-    descTenK: false,
-    shutdown: false
-  })
-
-  const prev = useRef<PrevValues>({
-    ignitionKnob: -1,
-    flapsIndex: 0,
-    spoilersArmed: 0,
-    landingGear: 1,
-    alt: 0,
-    mixture1: 1,
-    mixture2: 1,
-    thrustReductionAlt: 0
-  })
-
+  const triggered = useRef(new Set<string>())
+  const prev = useRef<Telemetry | null>(null)
   const phase = useRef<"ground" | "airborne">("ground")
-  const primed = useRef(false)
 
-  // Re-arm after-takeoff flow on go-around
+  const rearm = (matches: (flow: AutoFlow) => boolean | undefined) => {
+    for (const flow of AUTO_FLOWS) if (matches(flow)) triggered.current.delete(flow.flowId)
+  }
+
   const goAroundCount = useRef(useGoAroundStore.getState().count)
   useEffect(() => {
     return useGoAroundStore.subscribe((s) => {
       if (s.count !== goAroundCount.current) {
         goAroundCount.current = s.count
-        triggered.current.landing = false
+        rearm((flow) => flow.rearmOnGoAround)
       }
     })
   }, [])
 
   const tick = () => {
     const t = useTelemetryStore.getState().telemetry
-    if (!t || t.isSlewActive) return
+    if (!t) {
+      // Sim closed: the next flight starts fresh
+      prev.current = null
+      triggered.current.clear()
+      return
+    }
+    if (t.isSlewActive) return
 
-    // First tick: seed previous values from live telemetry so we don't
-    // detect false edges (e.g. ignitionKnob already 1 on app start).
-    if (!primed.current) {
-      primed.current = true
-      prev.current.ignitionKnob = t.ignitionKnob === 2 ? 2 : -1
-      prev.current.flapsIndex = t.flapsIndex ?? 0
-      prev.current.spoilersArmed = t.spoilersArmed ?? 0
-      prev.current.landingGear = t.landingGear ?? 1
-      prev.current.alt = t.alt ?? 0
-      prev.current.mixture1 = t.mixture1 ?? 1
-      prev.current.mixture2 = t.mixture2 ?? 1
-      prev.current.thrustReductionAlt = t.thrustReductionAlt ?? 1024
+    // Seeded from live telemetry, or a switch already on at app start (e.g. ignition) would look like an edge
+    const p = prev.current
+    if (!p) {
+      prev.current = t
       phase.current = t.onGround ? "ground" : "airborne"
       return
     }
 
-    const fl = triggered.current
-    const p = prev.current
-    const isRunning = useFlowStore.getState().executionState === "running"
-
     if (phase.current === "ground" && !t.onGround && t.vs > 200) {
-      // Ground → Airborne
       phase.current = "airborne"
-      fl.afterStart = false
-      fl.shutdown = false
-      fl.afterLanding = false
+      rearm((flow) => flow.rearmOn === "takeoff")
     }
 
     if (phase.current === "airborne" && t.onGround && t.ias < 80) {
-      // Airborne → Ground
       phase.current = "ground"
-      fl.afterTakeoffP1 = false
-      fl.afterTakeoffP2 = false
-      fl.landing = false
-      fl.climbTenK = false
-      fl.descTenK = false
+      rearm((flow) => flow.rearmOn === "touchdown")
     }
 
-    if (!isRunning) {
-      // After Start: ignition knob moved from CRANK (2) to IGN OFF (3) while on ground
-      if (!fl.afterStart && t.onGround && p.ignitionKnob >= 0 && p.ignitionKnob <= 2 && t.ignitionKnob === 3) {
-        fl.afterStart = true
-        executeFlow("after_start")
-      }
-
-      // Thrust Reduction
-      else if (!fl.afterTakeoffP1 && !t.onGround && p.alt <= t.thrustReductionAlt && t.alt >= t.thrustReductionAlt) {
-        fl.afterTakeoffP1 = true
-        executeFlow("thr_red")
-      } else if (!fl.afterTakeoffP2 && !t.onGround && p.flapsIndex > 0 && t.flapsIndex === 0) {
-        fl.afterTakeoffP2 = true
-        executeFlow("both_packs")
-      }
-
-      // After Landing: spoilers disarmed on ground
-      else if (!fl.afterLanding && t.onGround && p.spoilersArmed === 1 && t.spoilersArmed === 0) {
-        fl.afterLanding = true
-        executeFlow("after_landing")
-      }
-
-      // Climb through 10,000 ft
-      else if (!fl.climbTenK && !t.onGround && t.vs > 100 && p.alt < 10000 && t.alt >= 10000) {
-        fl.climbTenK = true
-        executeFlow("climb_ten_thousand_flow")
-      } else if (!fl.landing && !t.onGround && p.landingGear === 0 && t.landingGear === 1) {
-        fl.landing = true
-        executeFlow("landing")
-      }
-
-      // Descend through 10,000 ft
-      else if (!fl.descTenK && !t.onGround && t.vs < -100 && p.alt > 10000 && t.alt <= 10000) {
-        fl.descTenK = true
-        executeFlow("desc_ten_thousand_flow")
-      }
-
-      // Shutdown: both engine master switches to cutoff on ground
-      else if (
-        !fl.shutdown &&
-        t.onGround &&
-        (p.mixture1 === 1 || p.mixture2 === 1) &&
-        t.mixture1 === 0 &&
-        t.mixture2 === 0
-      ) {
-        fl.shutdown = true
-        executeFlow("shutdown")
-      }
+    if (useFlowStore.getState().executionState === "running") {
+      // Mixtures keep their old value, so engines cut off during another flow still trigger the shutdown flow
+      prev.current = { ...t, mixture1: p.mixture1, mixture2: p.mixture2 }
+      return
     }
 
-    p.thrustReductionAlt = t.thrustReductionAlt ?? 1024
-    p.ignitionKnob = t.ignitionKnob ?? -1
-    p.flapsIndex = t.flapsIndex ?? 0
-    p.spoilersArmed = t.spoilersArmed ?? 0
-    p.landingGear = t.landingGear ?? 1
-    p.alt = t.alt ?? 0
-    p.mixture1 = t.mixture1 ?? 1
-    p.mixture2 = t.mixture2 ?? 1
+    const due = AUTO_FLOWS.find((flow) => !triggered.current.has(flow.flowId) && flow.when(t, p))
+    if (due) {
+      triggered.current.add(due.flowId)
+      void executeFlow(due.flowId)
+    }
+
+    prev.current = t
   }
 
   useTelemetryTick(tick)

@@ -1,4 +1,4 @@
-import { playSound } from "@/services/playSounds"
+import { playSound } from "@/services/audio/playSounds"
 import { useGoAroundStore } from "@/store/goAroundStore"
 import { useTelemetryStore } from "@/store/telemetryStore"
 

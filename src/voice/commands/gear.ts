@@ -1,5 +1,5 @@
-import { simvarGet, simvarSet } from "@/API/simvarApi"
-import { playSound } from "@/services/playSounds"
+import { simvarGet, simvarSet } from "@/api/simvarApi"
+import { playSound } from "@/services/audio/playSounds"
 import { useTelemetryStore } from "@/store/telemetryStore"
 
 const GEAR_LOWER_SPEED_LIMIT = 270 // knots

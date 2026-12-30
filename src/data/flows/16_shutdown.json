@@ -25,7 +25,8 @@
       "label": "Elapsed time stop",
       "read": "(L:INI_ET_TOGGLE_BUTTON_FO)",
       "on": "1 (>L:INI_ET_TOGGLE_BUTTON_FO)",
-      "expect": 1
+      "expect": 1,
+      "skip_verify": true
     },
     {
       "label": "Fuel pumps off",
@@ -164,7 +165,9 @@
       "label": "Set Chocks",
       "read": "(L:INI_CHOCKS_ENABLED)",
       "on": "1 (>L:INI_CHOCKS_ENABLED)",
-      "expect": 1
+      "expect": 1,
+      "sound_on_execute": "chocks_in_place.ogg",
+      "sound_pack": "GE_Christopher"
     }
   ]
 }

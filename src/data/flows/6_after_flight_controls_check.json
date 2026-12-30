@@ -6,13 +6,15 @@
       "label": "Close FCTL ECAM",
       "read": "(L:PUSH_ECAM_FCTL)",
       "on": "1 (>L:PUSH_ECAM_FCTL)",
-      "expect": 1
+      "expect": 1,
+      "skip_verify": true
     },
     {
       "label": "Arm profile mode",
       "read": "(L:AP3_BUTTON)",
       "on": "1 (>L:AP3_BUTTON)",
-      "expect": 1
+      "expect": 1,
+      "skip_verify": true
     },
     {
       "label": "Arm nav mode",
@@ -33,7 +35,8 @@
       "read": "(L:INI_TAKEOFF_CONFIG_PRESSED)",
       "on": "1 (>L:INI_TAKEOFF_CONFIG_PRESSED)",
       "expect": 1,
-      "hold_ms": 2000
+      "hold_ms": 2000,
+      "skip_verify": true
     }
   ]
 }

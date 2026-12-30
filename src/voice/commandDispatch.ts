@@ -1,8 +1,8 @@
 import { delay } from "@/lib/utils"
-import { abortChecklist, executeChecklist } from "@/services/checklistRunner"
-import { executeFlow } from "@/services/flowRunner"
-import { playSound, playSoundSequence } from "@/services/playSounds"
-import { buildGoAroundAltSequence, buildPassingAltitudeSequence } from "@/services/soundSequences"
+import { playSound, playSoundSequence } from "@/services/audio/playSounds"
+import { buildGoAroundAltSequence, buildPassingAltitudeSequence } from "@/services/audio/soundSequences"
+import { abortChecklist, executeChecklist } from "@/services/checklists/checklistRunner"
+import { executeFlow } from "@/services/flows/flowRunner"
 import { useGroundEngineerStore } from "@/store/groundEngineerStore"
 import { usePassingAltitudeStore } from "@/store/passingAltitudeStore"
 import { usePerformanceStore } from "@/store/performanceStore"
@@ -374,6 +374,10 @@ export const DISCRETE_COMMAND_MAP: Record<string, () => void | Promise<void>> = 
   }
 }
 
+export function isFoCommand(command: unknown): boolean {
+  return typeof command === "string" && command in DISCRETE_COMMAND_MAP
+}
+
 // ─── FO command dispatcher (heading, altitude, speed, fma) ────────
 
 export async function dispatchFoCommand(commandType: string, payload: Record<string, unknown>): Promise<boolean> {
@@ -434,7 +438,8 @@ export async function dispatchFoCommand(commandType: string, payload: Record<str
         (payload.mode as string) === "auto"
           ? usePerformanceStore.getState().landing.missedAltitude
           : (payload.value as number | undefined)
-      if (altValue == null) return true
+      // An empty Landing Plan field is stored as 0
+      if (!altValue) return false
       setAltitudeDial(altValue)
       playSoundSequence(buildGoAroundAltSequence(altValue))
       return true

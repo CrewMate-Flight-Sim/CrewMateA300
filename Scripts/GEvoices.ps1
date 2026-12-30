@@ -16,6 +16,7 @@ $phrases = @{
     "go_ahead" = "Go ahead"
     "gpu_on"   = "GPU is connected"
     "gpu_off"  = "GPU is disconnected"
+    "chocks_in_place" = "Ground to cockpit, chocks in place"
 }
 
 # Derive folder name from voice: "en-US-JennyNeural" -> "Jenny"

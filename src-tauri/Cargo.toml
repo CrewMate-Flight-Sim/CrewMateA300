@@ -1,6 +1,6 @@
 [package]
 name = "crewmatea300"
-version = "0.4.1"
+version = "0.4.2"
 description = "crewmatea300 app"
 authors = ["Márcio Araújo, Alex"]
 edition = "2021"
@@ -19,7 +19,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-crewmate-core = { git = "https://github.com/CrewMate-Flight-Sim/CrewMate-Core", tag = "v1.0.0" }
+crewmate-core = { git = "https://github.com/CrewMate-Flight-Sim/CrewMate-Core", tag = "v1.1.1" }
 serde_json = "1"
 # Unused in code: tauri-build only finds the permissions capabilities/ names in direct dependencies
 tauri-plugin-dialog = "2"

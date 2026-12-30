@@ -1,10 +1,12 @@
 import * as updater from "@tauri-apps/plugin-updater"
 import { Download, RefreshCcw } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+
+const MESSAGE_MS = 5000
 
 type StatusKind = "idle" | "info" | "success" | "error"
 
@@ -13,31 +15,29 @@ interface Status {
   kind: StatusKind
 }
 
-const parseErrorMessage = (error: unknown): string => {
-  if (error instanceof Error && error.message) return error.message
-  if (typeof error === "string") return error
-  try {
-    return JSON.stringify(error)
-  } catch {
-    return "unknown error"
-  }
-}
-
 const STATUS_COLOUR: Record<StatusKind, string> = {
-  idle: "text-slate-400",
-  info: "text-blue-400",
-  success: "text-green-400",
-  error: "text-red-400"
+  idle: "",
+  info: "text-foreground",
+  success: "text-success-text",
+  error: "text-danger"
 }
 
 export function UpdateChecker() {
   const [status, setStatus] = useState<Status>({ message: "", kind: "idle" })
-  const [checking, setChecking] = useState(false)
-  const [installing, setInstalling] = useState(false)
+  const [isChecking, setIsChecking] = useState(false)
+  const [isInstalling, setIsInstalling] = useState(false)
   const [updateInfo, setUpdateInfo] = useState<updater.Update | null>(null)
 
+  // Results clear to give the space back; an available update and its progress stay
+  useEffect(() => {
+    const isResult = status.kind === "error" || (status.kind === "success" && !updateInfo)
+    if (!isResult) return
+    const timer = setTimeout(() => setStatus({ message: "", kind: "idle" }), MESSAGE_MS)
+    return () => clearTimeout(timer)
+  }, [status, updateInfo])
+
   const handleCheck = async () => {
-    setChecking(true)
+    setIsChecking(true)
     setStatus({ message: "Checking…", kind: "info" })
     try {
       const res = await updater.check()
@@ -49,20 +49,19 @@ export function UpdateChecker() {
         setUpdateInfo(res)
       }
     } catch (e) {
-      const details = parseErrorMessage(e)
-      console.error("[UpdateChecker] Update check failed", e)
+      console.error("[UpdateChecker] Update check failed:", e)
       setStatus({
-        message: `Check failed (${details.slice(0, 80)}). Retry in a moment.`,
+        message: "Check failed, try again",
         kind: "error"
       })
     } finally {
-      setChecking(false)
+      setIsChecking(false)
     }
   }
 
   const handleInstall = async () => {
     if (!updateInfo) return
-    setInstalling(true)
+    setIsInstalling(true)
     setStatus({ message: "Starting download…", kind: "info" })
 
     let downloaded = 0
@@ -83,41 +82,40 @@ export function UpdateChecker() {
       })
       setStatus({ message: "Relaunch to update", kind: "success" })
     } catch (e) {
-      const details = parseErrorMessage(e)
-      console.error("[UpdateChecker] Install failed", e)
+      console.error("[UpdateChecker] Install failed:", e)
       setStatus({
-        message: `Install failed (${details.slice(0, 80)}). Please retry.`,
+        message: "Update failed, try again",
         kind: "error"
       })
     } finally {
-      setInstalling(false)
+      setIsInstalling(false)
     }
   }
 
   return (
-    <div className="flex items-center gap-2 text-xs text-slate-400">
+    <div className="flex min-w-0 items-center gap-1.5">
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             {updateInfo ? (
               <Button
                 aria-label="Install update"
-                size="icon"
+                variant="ghost"
                 onClick={handleInstall}
-                disabled={installing}
-                className="h-6 w-6 text-slate-400 hover:text-slate-200"
+                disabled={isInstalling}
+                className="size-6 shrink-0 p-0"
               >
-                <Download className={cn("w-4 h-4", installing && "animate-bounce")} />
+                <Download className={cn("w-4 h-4", isInstalling && "animate-pulse motion-reduce:animate-none")} />
               </Button>
             ) : (
               <Button
                 aria-label="Check for updates"
-                size="icon"
+                variant="ghost"
                 onClick={handleCheck}
-                disabled={checking || installing}
-                className="h-6 w-6 text-slate-400 hover:text-slate-200"
+                disabled={isChecking || isInstalling}
+                className="size-6 shrink-0 p-0"
               >
-                <RefreshCcw className={cn("w-4 h-4", checking && "animate-spin")} />
+                <RefreshCcw className={cn("w-4 h-4", isChecking && "animate-spin motion-reduce:animate-none")} />
               </Button>
             )}
           </TooltipTrigger>
@@ -126,7 +124,11 @@ export function UpdateChecker() {
       </TooltipProvider>
 
       {status.message && (
-        <span aria-live="polite" className={cn("truncate max-w-[140px] transition-colors", STATUS_COLOUR[status.kind])}>
+        <span
+          aria-live="polite"
+          title={status.message}
+          className={cn("truncate max-w-[150px] transition-colors", STATUS_COLOUR[status.kind])}
+        >
           {status.message}
         </span>
       )}

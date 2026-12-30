@@ -12,6 +12,8 @@ export type VoiceHintPhase = {
 const N1_IDLE_MAX = 15
 const TAXI_MAX_IAS = 45
 const LINEUP_MAX_IAS = 60
+// What to say for each flaps lever position, from slats retracted to 30/40
+const FLAPS_PHRASES = ["slats retract", "slats extend", "flaps fifteen", "flaps twenty", "flaps fourty"]
 
 // Airborne phase thresholds
 
@@ -34,7 +36,15 @@ function enginesOff(t: Telemetry | null): boolean {
   return m1 < 0.5 && m2 < 0.5 && n1 < N1_IDLE_MAX && n2 < N1_IDLE_MAX
 }
 
-export type ResolveVoiceHintsArgs = {
+// Engine 2 starts first
+function enginesToStart(t: Telemetry): string[] {
+  const phrases: string[] = []
+  if ((num(t, "mixture2") ?? 0) < 0.5) phrases.push("start engine two")
+  if ((num(t, "mixture1") ?? 0) < 0.5) phrases.push("start engine one")
+  return phrases
+}
+
+type ResolveVoiceHintsArgs = {
   telemetry: Telemetry | null
   lastCompletedChecklistId: string | null
   lastCompletedFlowId: string | null
@@ -62,6 +72,7 @@ export function resolveVoiceHints(args: ResolveVoiceHintsArgs): VoiceHintPhase |
   const vs = num(t, "vs") ?? 0
   const alt = num(t, "alt") ?? 0
   const flapsIndex = num(t, "flapsIndex") ?? 0
+  const flapsLever = Math.round(flapsIndex)
   const ground = isOnGround(t)
   const engOff = enginesOff(t)
   const landingGear = num(t, "landingGear") ?? 0
@@ -85,10 +96,14 @@ export function resolveVoiceHints(args: ResolveVoiceHintsArgs): VoiceHintPhase |
     if (!inDescentContext) {
       // Initial climb — flaps out
       if (flapsIndex > 0) {
+        const phrases: string[] = []
+        if (landingGear === 1) phrases.push("gear up")
+        if (flapsLever > 0) phrases.push(FLAPS_PHRASES[flapsLever - 1])
+        phrases.push("autopilot on")
         return {
           id: "initial_climb",
           title: "Initial climb",
-          phrases: ["gear up", "flaps X", "slats retract", "autopilot on"]
+          phrases
         }
       }
 
@@ -140,7 +155,8 @@ export function resolveVoiceHints(args: ResolveVoiceHintsArgs): VoiceHintPhase |
       !descFlowDone && lastCl !== "climb_below_the_line" && (lastFl === "both_packs" || lastCl === "climb_to_the_line")
     const goAroundContext = climbing && (lastCl === "approach" || lastCl === "landing")
     if (!inClimbContext && (inDescentContext || goAroundContext) && alt <= approachThreshold && landingGear !== 1) {
-      const phrases: string[] = ["gear down", "flaps X", "slats extend"]
+      const phrases: string[] = ["gear down"]
+      if (flapsLever < FLAPS_PHRASES.length - 1) phrases.push(FLAPS_PHRASES[flapsLever + 1])
       if (lastCl !== "approach" && lastCl !== "landing") phrases.unshift("approach checklist")
       return {
         id: "approach_items",
@@ -154,7 +170,12 @@ export function resolveVoiceHints(args: ResolveVoiceHintsArgs): VoiceHintPhase |
       return {
         id: "short_final1",
         title: "Short final",
-        phrases: ["flaps fourty", "landing checklist", "go around flaps", "continue"]
+        phrases: [
+          ...(flapsLever < FLAPS_PHRASES.length - 1 ? ["flaps fourty"] : []),
+          "landing checklist",
+          "go around flaps",
+          "continue"
+        ]
       }
     }
 
@@ -290,7 +311,7 @@ export function resolveVoiceHints(args: ResolveVoiceHintsArgs): VoiceHintPhase |
     return {
       id: "engine_start",
       title: "Engine start",
-      phrases: ["start engine X"]
+      phrases: enginesToStart(t)
     }
   }
 

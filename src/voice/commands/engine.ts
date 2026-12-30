@@ -1,6 +1,6 @@
-import { setLvar, simvarGet } from "@/API/simvarApi"
+import { setLvar, simvarGet } from "@/api/simvarApi"
 import { delay } from "@/lib/utils"
-import { playSound } from "@/services/playSounds"
+import { playSound } from "@/services/audio/playSounds"
 
 export async function setIgnKnob(position: number) {
   await setLvar(position, "INI_ENG_IGNITION_SWITCH", "ignition knob")

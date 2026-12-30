@@ -17,7 +17,7 @@ export interface FlowStep {
   flaps_lever?: boolean
   sound_on_execute?: string
   sound_after_execute?: string
-
+  sound_pack?: string
   only_if?: FlowCondition
 }
 
