@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.5.0] - 2026-12-xx
+## [0.5.1] - 2026-12-30
 
 - If you started a checklist or flow while another was running, you could not cancel the new one - "cancel checklist" and the stop button now work - @marxio09dio
 - The shutdown flow did not start if the last engine was shut down while another flow was running - it now starts once that flow ends - @marxio09dio
