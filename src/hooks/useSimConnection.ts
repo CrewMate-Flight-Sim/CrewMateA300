@@ -68,7 +68,7 @@ const SIM_VARS: { key: string; expression: string }[] = [
   { key: "mixture1", expression: "(L:INI_MIXTURE_RATIO1_HANDLE)" },
   { key: "mixture2", expression: "(L:INI_MIXTURE_RATIO2_HANDLE)" },
   { key: "spoilersArmed", expression: "(L:INI_SPOILERS_ARMED)" },
-  { key: "fcuAlt", expression: "(L:INI_Altitude_Dial)" },
+  { key: "fcuAlt", expression: "(L:INI_Altitude_mem_Dial)" },
   { key: "linkedInstruments", expression: "(L:INI_LINKED_INSTRUMENTS)" },
   { key: "arrRunwayHdg", expression: "(L:INI_ARR_RUNWAY_HDG)" },
   { key: "foShowAirports", expression: "(L:INI_SHOW_AIRPORTS2)" },

@@ -104,6 +104,7 @@ Say "Let's prepare the aircraft" to start the countdown. **Stop** in the main wi
 ### Pushback and Engine Start
 
 - Command PM to start engines (e.g., “Start engine 2). PM will set ignition knob to Start A or B and press the starter.
+- You introduce the fuel (15% N2 if GE, 20% N2 if PW).
 - When ignition is set to OFF, PF and PM will start the AFTER START flow pattern. If anti‑ice will be used, flaps may be left as required.
 - On hand signal from ground personnel, call for the AFTER START checklist.
 

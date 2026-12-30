@@ -6,7 +6,8 @@
       "label": "Chrono",
       "read": "(L:INI_CHRONO_START_BUTTON_FO)",
       "on": "1 (>L:INI_CHRONO_START_BUTTON_FO)",
-      "expect": 1
+      "expect": 1,
+      "skip_verify": true
     }
   ]
 }

@@ -229,13 +229,6 @@ class FlowRunner {
     signal.throwIfAborted()
 
     await this.handlePostWrite(step, signal)
-    await this.verifyAndFinish(step, index, signal)
-  }
-
-  // ── Post-write phase ──────────────────────────────────────────────────────
-
-  private async handlePostWrite(step: FlowStep, signal: AbortSignal): Promise<void> {
-    if (step.sound_on_execute) await this.playSyncSound(step.sound_on_execute, signal)
 
     if (step.hold_ms) {
       await this.abortableSleep(step.hold_ms, signal)
@@ -244,6 +237,13 @@ class FlowRunner {
       signal.throwIfAborted()
     }
 
+    await this.verifyAndFinish(step, index, signal)
+  }
+
+  // ── Post-write phase ──────────────────────────────────────────────────────
+
+  private async handlePostWrite(step: FlowStep, signal: AbortSignal): Promise<void> {
+    if (step.sound_on_execute) await this.playSyncSound(step.sound_on_execute, signal, step.sound_pack)
     if (step.wait_ms) await this.abortableSleep(step.wait_ms, signal)
   }
 
@@ -284,8 +284,8 @@ class FlowRunner {
 
   // ── Sound helpers ─────────────────────────────────────────────────────────
 
-  private async playSyncSound(soundFile: string, signal?: AbortSignal): Promise<void> {
-    await playSoundAndWait(soundFile)
+  private async playSyncSound(soundFile: string, signal?: AbortSignal, pack?: string): Promise<void> {
+    await playSoundAndWait(soundFile, pack ? { pack } : undefined)
     signal?.throwIfAborted()
   }
 

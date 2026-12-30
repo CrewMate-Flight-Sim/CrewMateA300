@@ -19,7 +19,8 @@
       "read": "(L:INI_TAKEOFF_CONFIG_PRESSED)",
       "on": "1 (>L:INI_TAKEOFF_CONFIG_PRESSED)",
       "expect": 1,
-      "hold_ms": 2000
+      "hold_ms": 2000,
+      "skip_verify": true
     }
   ]
 }

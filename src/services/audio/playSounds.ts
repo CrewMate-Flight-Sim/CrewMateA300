@@ -4,7 +4,7 @@ import { delay } from "@/lib/utils"
 import { getA300Variant } from "@/services/a300Variant"
 import { useSettingsStore } from "@/store/settingsStore"
 
-interface PlaySoundOptions {
+export interface PlaySoundOptions {
   pack?: string
   volume?: number
 }
@@ -51,9 +51,9 @@ export const waitForSoundFinished = async (): Promise<void> => {
 }
 
 // Waits for anything already playing, so the line is never cut off or talked over
-export const playSoundAndWait = async (filename: string): Promise<void> => {
+export const playSoundAndWait = async (filename: string, options?: PlaySoundOptions): Promise<void> => {
   await waitForSoundFinished()
-  await playSound(filename)
+  await playSound(filename, options)
   await waitForSoundFinished()
 }
 
