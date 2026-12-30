@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.2] - 2026-12-30
+
+- Minor fixes - @marxio09dio @alexlenh
+
 ## [0.5.1] - 2026-12-30
 
 - If you started a checklist or flow while another was running, you could not cancel the new one - "cancel checklist" and the stop button now work - @marxio09dio

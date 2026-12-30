@@ -122,7 +122,10 @@ export const DISCRETE_COMMAND_MAP: Record<string, () => void | Promise<void>> = 
     playSound("check.ogg")
     setAutoPilot(1)
   },
-  autopilot_disconnect: () => setAutoPilot(0),
+  autopilot_disconnect: () => {
+    playSound("check.ogg")
+    setAutoPilot(0)
+  },
 
   // ── FCU knob commands ──────────────────────────────
   pull_heading: () => {

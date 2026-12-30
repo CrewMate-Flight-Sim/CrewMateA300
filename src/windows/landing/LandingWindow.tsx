@@ -148,7 +148,7 @@ export function LandingWindow() {
           </NativeSelect>
         </PlanField>
 
-        <PlanField id="apprNavMode" label="Approach nav">
+        <PlanField id="apprNavMode" label="Approach Nav">
           <NativeSelect id="apprNavMode" name="apprNavMode" value={landing.apprNavMode} onChange={handleSelectChange}>
             <option value="vor">VOR</option>
             <option value="nav">NAV</option>
