@@ -1,6 +1,6 @@
 [package]
 name = "crewmatea300"
-version = "0.4.2"
+version = "0.5.0"
 description = "crewmatea300 app"
 authors = ["Márcio Araújo, Alex"]
 edition = "2021"
