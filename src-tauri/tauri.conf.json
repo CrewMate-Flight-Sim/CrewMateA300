@@ -53,7 +53,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIzQkJDNUU5MjY1QjE1ODIKUldTQ0ZWc202Y1c3c3oyT1hnNlgzd0lrVDFvdTZXL3dqWEViaDBMdEQ3Yk1uZ3owZnB0OTRLb1EK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlFNzUwMENGNzREN0REREYKUldUZjNkZDB6d0IxbmdOQWVmMEk0Z2NLcjFkTTZKRzA5K0xqWWk2eGE1R0xCRWcyZ1d0WnpnQ08K",
       "endpoints": [
         "https://github.com/CrewMate-Flight-Sim/CrewMateA300/releases/latest/download/latest.json"
       ]
